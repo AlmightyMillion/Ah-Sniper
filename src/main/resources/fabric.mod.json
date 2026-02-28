@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "ahsniper",
+	"version": "${version}",
+	"name": "AH-Sniper",
+	"description": "Real-time Auction House opportunity assistant for Hypixel SkyBlock.",
+	"authors": [
+		"meowdding"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/ahsniper/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"ing.meowdd.ahsniper.AhSniperMod"
+		],
+		"client": [
+			"ing.meowdd.ahsniper.AhSniperModClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.2",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
