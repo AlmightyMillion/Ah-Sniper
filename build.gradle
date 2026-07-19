@@ -1,13 +1,27 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	// Both variants are declared here (Gradle's plugins {} block requires a
+	// literal id), but only one is actually applied below, per node. They
+	// resolve to the same underlying Loom release, just a different
+	// entrypoint, so a single shared version works for every node.
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
 	id 'maven-publish'
 }
 
-version = project.mod_version
-group = project.maven_group
+// 26.1+ ships Minecraft unobfuscated: Loom no longer remaps anything on
+// those versions, which changes several things below (mappings, mod*
+// configurations, Java version). See versions/*/gradle.properties.
+boolean unobfuscated = (project.property('unobfuscated') as String).toBoolean()
+JavaVersion javaVersion = JavaVersion.toVersion(project.property('java_version'))
+
+apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+// Per-node artifact version, e.g. `1.0.0+1.21.11`, `1.0.0+26.1.2`, `1.0.0+26.2`.
+version = "${project.property('mod_version')}+${sc.current.version}"
+group = project.property('maven_group')
 
 base {
-	archivesName = project.archives_base_name
+	archivesName = project.property('archives_base_name') as String
 }
 
 repositories {
@@ -16,6 +30,10 @@ repositories {
 	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
 	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
 	// for more information about repositories.
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+	}
 }
 
 loom {
@@ -27,30 +45,49 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
-
 }
 
 dependencies {
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// To change the versions see versions/<version>/gradle.properties
+	minecraft "com.mojang:minecraft:${project.property('minecraft_version')}"
 
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-	
+	if (unobfuscated) {
+		// No mappings: 26.1+ is shipped with Mojang's real class/method names already.
+		implementation "net.fabricmc:fabric-loader:${project.property('loader_version')}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${project.property('fabric_version')}"
+
+		// ModMenu integration is optional: compileOnly keeps it off the runtime
+		// classpath of the shipped jar, localRuntime loads it for `runClient`.
+		compileOnly "com.terraformersmc:modmenu:${project.property('modmenu_version')}"
+		localRuntime "com.terraformersmc:modmenu:${project.property('modmenu_version')}"
+	} else {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${project.property('loader_version')}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${project.property('fabric_version')}"
+
+		modCompileOnly "com.terraformersmc:modmenu:${project.property('modmenu_version')}"
+		modLocalRuntime "com.terraformersmc:modmenu:${project.property('modmenu_version')}"
+	}
 }
 
 processResources {
 	inputs.property "version", project.version
+	inputs.property "mc_dep", project.property('minecraft_version')
+	inputs.property "loader_dep", project.property('loader_version')
+	inputs.property "java_dep", project.property('java_version')
 
 	filesMatching("fabric.mod.json") {
-		expand "version": inputs.properties.version
+		expand(
+			"version": inputs.properties.version,
+			"mc_dep": inputs.properties.mc_dep,
+			"loader_dep": inputs.properties.loader_dep,
+			"java_dep": inputs.properties.java_dep
+		)
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = Integer.parseInt(project.property('java_version') as String)
 }
 
 java {
@@ -59,14 +96,14 @@ java {
 	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = javaVersion
+	targetCompatibility = javaVersion
 }
 
 jar {
 	inputs.property "archivesName", project.base.archivesName
 
-	from("LICENSE") {
+	from(rootProject.file("LICENSE")) {
 		rename { "${it}_${inputs.properties.archivesName}"}
 	}
 }
@@ -75,7 +112,7 @@ jar {
 publishing {
 	publications {
 		create("mavenJava", MavenPublication) {
-			artifactId = project.archives_base_name
+			artifactId = project.property('archives_base_name') as String
 			from components.java
 		}
 	}

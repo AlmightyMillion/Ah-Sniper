@@ -9,4 +9,21 @@ pluginManagement {
 	}
 }
 
-rootProject.name = "AHSniper-mod"
+plugins {
+	id 'dev.kikugie.stonecutter' version '0.9.6'
+}
+
+stonecutter {
+	// Groovy DSL, since this project doesn't use Kotlin.
+	kotlinController = false
+	centralScript = 'build.gradle'
+
+	create(rootProject) {
+		versions '1.21.11', '26.1.2', '26.2'
+		// 1.21.11 is the version tracked in Git; switching the active version
+		// must not leave preprocessor noise in the committed source.
+		vcsVersion = '1.21.11'
+	}
+}
+
+rootProject.name = 'AHSniper-mod'

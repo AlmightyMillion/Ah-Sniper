@@ -15,6 +15,9 @@ import java.util.Locale;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+//? if >=26.1
+/*import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;*/
+//? if <26.1
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
@@ -26,6 +29,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
 
 public class AhSniperModClient implements ClientModInitializer {
@@ -37,11 +41,30 @@ public class AhSniperModClient implements ClientModInitializer {
 	);
 	private static KeyMapping openPanelKey;
 
+	// 26.1+ split Player#displayClientMessage(Component, boolean) into two
+	// separate methods; this shim keeps every call site below unchanged.
+	//? if >=26.1 {
+	/*private static void sendMessage(Player player, Component message, boolean actionBar) {
+		if (actionBar) {
+			player.sendOverlayMessage(message);
+		} else {
+			player.sendSystemMessage(message);
+		}
+	}
+	*///?} else {
+	private static void sendMessage(Player player, Component message, boolean actionBar) {
+		player.displayClientMessage(message, actionBar);
+	}
+	//?}
+
 	@Override
 	public void onInitializeClient() {
 		AhSniperMod.LOGGER.info("[AH-Sniper] Client initialized.");
 		AhSniperClientCommands.register();
 		AhSniperHudOverlay.register();
+		//? if >=26.1
+		/*openPanelKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(*/
+		//? if <26.1
 		openPanelKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.ahsniper.open_panel",
 			InputConstants.Type.KEYSYM,
@@ -50,6 +73,10 @@ public class AhSniperModClient implements ClientModInitializer {
 		));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openPanelKey.consumeClick()) {
+				// 26.2 moved the current-screen accessors from Minecraft onto Minecraft.gui.
+				//? if >=26.2
+				/*client.gui.setScreen(new AhSniperConfigScreen(client.gui.screen()));*/
+				//? if <26.2
 				client.setScreen(new AhSniperConfigScreen(client.screen));
 			}
 		});
@@ -67,22 +94,26 @@ public class AhSniperModClient implements ClientModInitializer {
 				AhSniperMod.SCANNER_SERVICE.stop();
 			}
 
-			client.player.displayClientMessage(
+			sendMessage(
+				client.player,
 				Component.literal("[AH-Sniper] Loaded successfully.")
 					.withStyle(ChatFormatting.GOLD),
 				false
 			);
-			client.player.displayClientMessage(
+			sendMessage(
+				client.player,
 				Component.literal("AH-Sniper active")
 					.withStyle(ChatFormatting.GREEN),
 				true
 			);
-			client.player.displayClientMessage(
+			sendMessage(
+				client.player,
 				Component.literal("Command: /ahsniper")
 					.withStyle(ChatFormatting.YELLOW),
 				false
 			);
-			client.player.displayClientMessage(
+			sendMessage(
+				client.player,
 				Component.literal("Panel: /ahsniper panel or press P")
 					.withStyle(ChatFormatting.AQUA),
 				false
@@ -117,7 +148,7 @@ public class AhSniperModClient implements ClientModInitializer {
 					int shown = Math.min(2, opportunities.size());
 					for (int i = 0; i < shown; i++) {
 						AhSniperScannerService.Opportunity opportunity = opportunities.get(i);
-						client.player.displayClientMessage(buildOpportunityMessage(opportunity), false);
+						sendMessage(client.player, buildOpportunityMessage(opportunity), false);
 					}
 				}
 			});
@@ -150,16 +181,29 @@ public class AhSniperModClient implements ClientModInitializer {
 			HttpRequest request = HttpRequest.newBuilder(URI.create(webhookUrl.trim()))
 				.timeout(Duration.ofSeconds(6))
 				.header("Content-Type", "application/json")
+				.header("User-Agent", "AH-Sniper-Fabric-Mod")
 				.POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
 				.build();
 
-			DISCORD_HTTP.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+			DISCORD_HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+				.thenAccept(response -> {
+					// java.net.http never throws for non-2xx responses, so a rejected
+					// or malformed webhook (bad URL, revoked token, rate limit, ...)
+					// was previously swallowed here without any visible warning.
+					if (response.statusCode() < 200 || response.statusCode() >= 300) {
+						AhSniperMod.LOGGER.warn(
+							"[AH-Sniper] Discord webhook rejected (HTTP {}): {}",
+							response.statusCode(),
+							response.body()
+						);
+					}
+				})
 				.exceptionally(error -> {
-					AhSniperMod.LOGGER.debug("[AH-Sniper] Discord webhook failed: {}", error.getMessage());
+					AhSniperMod.LOGGER.warn("[AH-Sniper] Discord webhook failed: {}", error.getMessage());
 					return null;
 				});
 		} catch (Exception error) {
-			AhSniperMod.LOGGER.debug("[AH-Sniper] Invalid webhook URL or payload: {}", error.getMessage());
+			AhSniperMod.LOGGER.warn("[AH-Sniper] Invalid webhook URL or payload: {}", error.getMessage());
 		}
 	}
 

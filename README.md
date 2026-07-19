@@ -16,16 +16,21 @@ It scans newly listed BIN auctions in real time and highlights potential opportu
 
 ## Requirements
 
-- Minecraft `1.21.11`
-- Fabric Loader `0.18.2+`
-- Fabric API
-- Java `21`
+Built with [Stonecutter](https://stonecutter.kikugie.dev/) against three Minecraft versions:
+
+| Minecraft | Fabric Loader | Java | Notes |
+|---|---|---|---|
+| `1.21.11` | `0.18.2+` | `21` | Obfuscated, remapped via Mojang mappings |
+| `26.1.2`  | `0.19.3+` | `25` | Unobfuscated |
+| `26.2`    | `0.19.3+` | `25` | Unobfuscated |
+
+Fabric API is required on every version (get the build matching your Minecraft version from Modrinth/CurseForge).
 
 ## Installation
 
-1. Install Fabric Loader for Minecraft `1.21.11`.
-2. Install Fabric API.
-3. Download the latest AH-Sniper `.jar`.
+1. Install Fabric Loader for your Minecraft version.
+2. Install the matching Fabric API build.
+3. Download the AH-Sniper `.jar` built for your Minecraft version.
 4. Place the `.jar` in your Minecraft `mods` folder.
 5. Launch the game.
 
@@ -54,8 +59,13 @@ It scans newly listed BIN auctions in real time and highlights potential opportu
 
 ## Local Development
 
-- Run client (Windows): `gradlew.bat runClient`
-- Build release jar: `gradlew.bat build`
+The project is split by [Stonecutter](https://stonecutter.kikugie.dev/) into one Gradle subproject per Minecraft version, under `versions/<mc_version>`. Shared code lives in the root `src/` directory; version-specific differences are marked inline with `//? if <condition>` comments.
+
+- Build every version: `gradlew.bat build`
+- Build a single version: `gradlew.bat :1.21.11:build` (or `:26.1.2:build`, `:26.2:build`)
+- Run the client for a single version: `gradlew.bat :1.21.11:runClient`
+- Switch the version shown to your IDE: `gradlew.bat "Set active project to 26.1.2"` (also available as a Gradle task group in IntelliJ)
+- Before committing, run `gradlew.bat "Reset active project"` to put the shared `src/` back into the tracked `1.21.11` state, so diffs don't include preprocessor noise.
 
 ## Notes
 

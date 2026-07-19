@@ -58,6 +58,14 @@ public class AhSniperConfigManager {
 
 		try (BufferedWriter writer = Files.newBufferedWriter(configPath)) {
 			GSON.toJson(config, writer);
+			AhSniperMod.LOGGER.info(
+				"[AH-Sniper] Config saved to {} (scanner={}, hud={}, minProfit={}M, webhookSet={}).",
+				configPath,
+				config.scannerEnabled,
+				config.hudEnabled,
+				config.minProfitMillions,
+				!config.discordWebhook.isBlank()
+			);
 		} catch (Exception e) {
 			AhSniperMod.LOGGER.error("[AH-Sniper] Failed to write config.", e);
 		}

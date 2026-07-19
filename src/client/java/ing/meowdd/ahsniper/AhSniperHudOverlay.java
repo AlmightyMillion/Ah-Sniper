@@ -4,10 +4,15 @@ import ing.meowdd.ahsniper.config.AhSniperConfig;
 import ing.meowdd.ahsniper.scanner.AhSniperScannerService;
 import java.util.List;
 import java.util.Locale;
+//? if <26.1
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+//? if >=26.1
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;*/
+//? if <26.1
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 
@@ -19,6 +24,10 @@ public final class AhSniperHudOverlay {
 	}
 
 	public static void register() {
+		//? if >=26.1 {
+		/*HudElementRegistry.addLast(HUD_LAYER_ID, AhSniperHudOverlay::renderHud);
+		AhSniperMod.LOGGER.info("[AH-Sniper] HUD registered with HudElementRegistry.");
+		*///?} else {
 		boolean registeredWithLayerApi = false;
 		try {
 			HudElementRegistry.addLast(HUD_LAYER_ID, AhSniperHudOverlay::renderHud);
@@ -31,8 +40,12 @@ public final class AhSniperHudOverlay {
 		if (!registeredWithLayerApi) {
 			HudRenderCallback.EVENT.register(AhSniperHudOverlay::renderHud);
 		}
+		//?}
 	}
 
+	//? if >=26.1
+	/*private static void renderHud(GuiGraphicsExtractor drawContext, DeltaTracker tickCounter) {*/
+	//? if <26.1
 	private static void renderHud(GuiGraphics drawContext, DeltaTracker tickCounter) {
 		Minecraft client = Minecraft.getInstance();
 		if (client.player == null) {
@@ -69,7 +82,7 @@ public final class AhSniperHudOverlay {
 		int apiColor = statusColor(scannerStatus);
 
 		// High-contrast marker to confirm HUD visibility instantly.
-		drawContext.drawString(client.font, "AH HUD", x, y - 8, 0xFFFFFFFF, true);
+		text(drawContext, client.font, "AH HUD", x, y - 8, 0xFFFFFFFF, true);
 
 		drawContext.fill(x - 4, y - 4, x + width, y + height, 0xD0101320);
 		drawContext.fill(x - 4, y - 4, x + width, y - 3, 0xFF6CA6E8);
@@ -77,8 +90,9 @@ public final class AhSniperHudOverlay {
 		drawContext.fill(x - 4, y - 4, x - 3, y + height, 0xFF6CA6E8);
 		drawContext.fill(x + width - 1, y - 4, x + width, y + height, 0xFF6CA6E8);
 
-		drawContext.drawString(client.font, "AH-Sniper Live Panel", x, y, 0xFFFFE5B8, true);
-		drawContext.drawString(
+		text(drawContext, client.font, "AH-Sniper Live Panel", x, y, 0xFFFFE5B8, true);
+		text(
+			drawContext,
 			client.font,
 			"SCANNER: " + (config.scannerEnabled ? "ON" : "OFF"),
 			x,
@@ -86,9 +100,10 @@ public final class AhSniperHudOverlay {
 			scannerColor,
 			false
 		);
-		drawContext.drawString(client.font, "API: " + scannerStatus, x + 114, y + 12, apiColor, false);
-		drawContext.drawString(client.font, "POLL: " + pollInfo + "  |  TOTAL: " + polls, x, y + 24, 0xFFC7D3E8, false);
-		drawContext.drawString(
+		text(drawContext, client.font, "API: " + scannerStatus, x + 114, y + 12, apiColor, false);
+		text(drawContext, client.font, "POLL: " + pollInfo + "  |  TOTAL: " + polls, x, y + 24, 0xFFC7D3E8, false);
+		text(
+			drawContext,
 			client.font,
 			"FILTERS: +" + config.minProfitMillions + "M profit  |  -" + config.minGapToNextBinMillions + "M vs prev cheapest  |  <= " + config.maxBuyPriceMillions + "M",
 			x,
@@ -100,8 +115,8 @@ public final class AhSniperHudOverlay {
 
 		int lineY = y + 52;
 		if (shown == 0) {
-			drawContext.drawString(client.font, "No opportunities yet.", x, lineY, 0xFFB8BEC8, false);
-			drawContext.drawString(client.font, "Learning global market medians per variant...", x, lineY + 12, 0xFF9CA8BC, false);
+			text(drawContext, client.font, "No opportunities yet.", x, lineY, 0xFFB8BEC8, false);
+			text(drawContext, client.font, "Learning global market medians per variant...", x, lineY + 12, 0xFF9CA8BC, false);
 			return;
 		}
 
@@ -117,10 +132,20 @@ public final class AhSniperHudOverlay {
 			);
 
 			int rowY = lineY + (i * 20);
-			drawContext.drawString(client.font, lineA, x, rowY, 0xFFDCE8F8, false);
-			drawContext.drawString(client.font, lineB, x, rowY + 10, 0xFF7EFFAF, false);
+			text(drawContext, client.font, lineA, x, rowY, 0xFFDCE8F8, false);
+			text(drawContext, client.font, lineB, x, rowY + 10, 0xFF7EFFAF, false);
 		}
 	}
+
+	//? if >=26.1 {
+	/*private static void text(GuiGraphicsExtractor ctx, Font font, String value, int x, int y, int color, boolean shadow) {
+		ctx.text(font, value, x, y, color, shadow);
+	}
+	*///?} else {
+	private static void text(GuiGraphics ctx, Font font, String value, int x, int y, int color, boolean shadow) {
+		ctx.drawString(font, value, x, y, color, shadow);
+	}
+	//?}
 
 	private static String formatMillions(long coins) {
 		return String.format(Locale.US, "%.1fM", coins / 1_000_000.0d);
