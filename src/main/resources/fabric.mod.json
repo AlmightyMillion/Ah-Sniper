@@ -16,12 +16,15 @@
 		],
 		"client": [
 			"ing.meowdd.ahsniper.AhSniperModClient"
+		],
+		"modmenu": [
+			"ing.meowdd.ahsniper.integration.AhSniperModMenuIntegration"
 		]
 	},
 	"depends": {
-		"fabricloader": ">=0.18.2",
-		"minecraft": "~1.21.11",
-		"java": ">=21",
+		"fabricloader": ">=${loader_dep}",
+		"minecraft": "~${mc_dep}",
+		"java": ">=${java_dep}",
 		"fabric-api": "*"
 	}
 }

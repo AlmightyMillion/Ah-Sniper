@@ -7,6 +7,9 @@ import ing.meowdd.ahsniper.scanner.AhSniperScannerService;
 import ing.meowdd.ahsniper.ui.AhSniperConfigScreen;
 import java.util.List;
 import java.util.Locale;
+//? if >=26.1
+/*import net.fabricmc.fabric.api.client.command.v2.ClientCommands;*/
+//? if <26.1
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -16,6 +19,23 @@ import net.minecraft.network.chat.Component;
 public final class AhSniperClientCommands {
 	private AhSniperClientCommands() {
 	}
+
+	// 26.1+ renamed the fabric-api class from ClientCommandManager to
+	// ClientCommands; this shim keeps every call site below unchanged.
+	//? if >=26.1 {
+	/*private static final class ClientCommandManager {
+		private ClientCommandManager() {
+		}
+
+		static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> literal(String name) {
+			return ClientCommands.literal(name);
+		}
+
+		static <T> com.mojang.brigadier.builder.RequiredArgumentBuilder<FabricClientCommandSource, T> argument(String name, com.mojang.brigadier.arguments.ArgumentType<T> type) {
+			return ClientCommands.argument(name, type);
+		}
+	}
+	*///?}
 
 	public static void register() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
@@ -152,7 +172,16 @@ public final class AhSniperClientCommands {
 	}
 
 	private static int openPanel(FabricClientCommandSource source) {
-		source.getClient().setScreen(new AhSniperConfigScreen(source.getClient().screen));
+		// Deferred to the next client tick: opening a screen synchronously while
+		// chat input is still being processed gets immediately overwritten when
+		// ChatScreen closes itself right after the command finishes running.
+		source.getClient().execute(() -> {
+			// 26.2 moved the current-screen accessors from Minecraft onto Minecraft.gui.
+			//? if >=26.2
+			/*source.getClient().gui.setScreen(new AhSniperConfigScreen(source.getClient().gui.screen()));*/
+			//? if <26.2
+			source.getClient().setScreen(new AhSniperConfigScreen(source.getClient().screen));
+		});
 		return 1;
 	}
 
